@@ -1,0 +1,251 @@
+extends layout
+
+block content
+  .container-fluid.py-4
+    //- Header
+    .row.mb-4
+      .col
+        h1.h2.text-gradient
+          i.bi.bi-speedometer2.me-2
+          | Dashboard
+        p.text-muted.mb-0 Welcome back, #{user.username}! Here's your budget overview.
+    
+    //- Alerts Section
+    if alerts && alerts.length > 0
+      .row.mb-4
+        .col
+          each alert in alerts
+            .alert.shadow-sm(class=`alert-${alert.type === 'critical' ? 'danger' : alert.type}` role='alert')
+              i.alert-icon.bi(class=`bi-${alert.type === 'critical' ? 'exclamation-circle' : alert.type === 'warning' ? 'exclamation-triangle' : 'info-circle'}`)
+              div
+                = alert.message
+                if alert.percentage
+                  span.badge.ms-2(class=`bg-${alert.type === 'critical' ? 'danger' : alert.type}`)
+                    = alert.percentage.toFixed(0) + '%'
+    
+    //- Budget Overview Cards
+    .row.mb-4
+      .col-lg-3.col-md-6.mb-3.mb-lg-0
+        .stat-card.primary.hover-lift
+          .stat-icon
+            i.bi.bi-wallet2
+          .stat-value £#{budget ? budget.totalLimit.toFixed(2) : '0.00'}
+          .stat-label Total Budget
+      
+      .col-lg-3.col-md-6.mb-3.mb-lg-0
+        .stat-card.success.hover-lift
+          .stat-icon
+            i.bi.bi-cart-check
+          .stat-value £#{budget ? budget.currentSpent.toFixed(2) : '0.00'}
+          .stat-label Spent
+      
+      .col-lg-3.col-md-6.mb-3.mb-lg-0
+        .stat-card.warning.hover-lift
+          .stat-icon
+            i.bi.bi-piggy-bank
+          .stat-value £#{budget ? budget.remainingBudget.toFixed(2) : '0.00'}
+          .stat-label Remaining
+      
+      .col-lg-3.col-md-6
+        .stat-card(class=budget && budget.percentageSpent > 75 ? 'warning' : 'primary').hover-lift
+          .stat-icon
+            i.bi.bi-pie-chart
+          .stat-value #{budget ? budget.percentageSpent.toFixed(0) : '0'}%
+          .stat-label Used
+    
+    //- Charts Row
+    .row.mb-4
+      .col-lg-8.mb-4.mb-lg-0
+        .card.card-primary.shadow-md.h-100
+          .card-header
+            h5.mb-0.d-flex.align-items-center
+              i.bi.bi-graph-up.me-2.text-primary
+              | Spending Trend
+          .card-body
+            .budget-progress
+              .budget-progress-header
+                .budget-progress-label Monthly Progress
+                .budget-progress-value £#{budget ? budget.currentSpent.toFixed(2) : '0.00'} / £#{budget ? budget.totalLimit.toFixed(2) : '0.00'}
+              .progress
+                .progress-bar(class=budget && budget.percentageSpent > 75 ? 'bg-danger' : budget && budget.percentageSpent > 50 ? 'bg-warning' : 'bg-success' style=`width: ${budget ? budget.percentageSpent : 0}%` role='progressbar') 
+                  = budget ? budget.percentageSpent.toFixed(0) + '%' : '0%'
+            canvas#spendingTrendChart(height='100')
+      
+      .col-lg-4
+        .card.card-success.shadow-md.h-100
+          .card-header
+            h5.mb-0.d-flex.align-items-center
+              i.bi.bi-pie-chart-fill.me-2.text-success
+              | Category Breakdown
+          .card-body
+            canvas#categoryChart(height='200')
+    
+    //- Recent Items and Tips
+    .row
+      .col-lg-6.mb-4.mb-lg-0
+        .card.shadow-md.h-100
+          .card-header.d-flex.justify-content-between.align-items-center
+            h5.mb-0.d-flex.align-items-center
+              i.bi.bi-clock-history.me-2.text-info
+              | Recent Items
+            a.btn.btn-sm.btn-outline-primary.rounded-pill(href='/items')
+              | View All
+              i.bi.bi-arrow-right.ms-1
+          .card-body
+            if recentItems && recentItems.length > 0
+              each item in recentItems
+                .list-item
+                  .list-item-icon
+                    i.bi.bi-cart3
+                  .list-item-content
+                    .list-item-title
+                      = item.name
+                      if item.isEssential
+                        span.badge.badge-subtle.ms-2 Essential
+                    .list-item-subtitle
+                      span.category-badge(class=`category-${item.categoryId.name.toLowerCase().replace(/[^a-z]/g, '_')}`)
+                        = item.categoryId.name
+                      span.ms-2 • #{new Date(item.purchaseDate).toLocaleDateString()}
+                  .list-item-actions
+                    span.text-primary.fw-bold £#{item.price.toFixed(2)}
+            else
+              .empty-state
+                .empty-state-icon
+                  i.bi.bi-cart-x
+                .empty-state-title No items yet
+                .empty-state-text Start tracking your grocery purchases
+                a.btn.btn-primary(href='/items/add') Add First Item
+      
+      .col-lg-6
+        .card.shadow-md.h-100
+          .card-header.d-flex.justify-content-between.align-items-center
+            h5.mb-0.d-flex.align-items-center
+              i.bi.bi-lightbulb.me-2.text-warning
+              | Smart Tips
+            a.btn.btn-sm.btn-outline-primary.rounded-pill(href='/tips')
+              | See More
+              i.bi.bi-arrow-right.ms-1
+          .card-body
+            if tips && tips.length > 0
+              each tip, index in tips
+                .alert.shadow-sm(class=`alert-${index === 0 ? 'info' : 'light'}`)
+                  i.alert-icon.bi.bi-lightbulb-fill
+                  div
+                    = tip.content || tip.tip.content
+                    if tip.context
+                      .mt-2
+                        if tip.context.category
+                          span.badge.badge-subtle= tip.context.category
+                        if tip.context.percentage
+                          span.badge.bg-warning.ms-1= tip.context.percentage + '%'
+            else
+              .empty-state
+                .empty-state-icon
+                  i.bi.bi-lightbulb-off
+                .empty-state-title No tips yet
+                .empty-state-text Tips will appear as you use the app
+
+block scripts
+  script.
+    // Budget data for charts
+    const budgetData = !{JSON.stringify(budget || {})};
+    const categorySpending = !{JSON.stringify(categorySpending || [])};
+    const weeklySpending = !{JSON.stringify(weeklySpending || [])};
+    
+    // Spending Trend Chart
+    const trendCtx = document.getElementById('spendingTrendChart').getContext('2d');
+    const trendChart = new Chart(trendCtx, {
+      type: 'line',
+      data: {
+        labels: weeklySpending.map(w => w.week),
+        datasets: [{
+          label: 'Weekly Spending',
+          data: weeklySpending.map(w => w.amount),
+          borderColor: '#3b82f6',
+          backgroundColor: 'rgba(59, 130, 246, 0.1)',
+          borderWidth: 2,
+          pointBackgroundColor: '#3b82f6',
+          pointBorderColor: '#fff',
+          pointBorderWidth: 2,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          tension: 0.1,
+          fill: true
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            display: false
+          },
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                return '£' + context.parsed.y.toFixed(2);
+              }
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: {
+              callback: function(value) {
+                return '£' + value;
+              }
+            }
+          }
+        }
+      }
+    });
+    
+    // Category Breakdown Chart
+    const categoryCtx = document.getElementById('categoryChart').getContext('2d');
+    const categoryChart = new Chart(categoryCtx, {
+      type: 'doughnut',
+      data: {
+        labels: categorySpending.map(c => c.category),
+        datasets: [{
+          data: categorySpending.map(c => c.amount),
+          backgroundColor: [
+            '#3b82f6',
+            '#22c55e',
+            '#f97316',
+            '#8b5cf6',
+            '#ef4444',
+            '#06b6d4',
+            '#f59e0b',
+            '#ec4899'
+          ],
+          borderWidth: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'bottom'
+          },
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                const label = context.label || '';
+                const value = '£' + context.parsed.toFixed(2);
+                const percentage = ((context.parsed / budgetData.currentSpent) * 100).toFixed(1);
+                return label + ': ' + value + ' (' + percentage + '%)';
+              }
+            }
+          }
+        }
+      }
+    });
+    
+    // Auto-refresh dashboard every 30 seconds
+    setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        location.reload();
+      }
+    }, 30000);

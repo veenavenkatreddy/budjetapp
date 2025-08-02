@@ -1,0 +1,260 @@
+extends layout
+
+block content
+  .container-fluid.py-4
+    //- Header
+    .row.mb-4
+      .col
+        h1.h2
+          i.bi.bi-wallet2.me-2
+          | Budget Management
+        p.text-muted Create and manage your grocery budgets
+      .col-auto
+        button.btn.btn-success(data-bs-toggle='modal' data-bs-target='#createBudgetModal')
+          i.bi.bi-plus-circle.me-2
+          | New Budget
+    
+    //- Active Budget Card
+    if activeBudget
+      .row.mb-4
+        .col
+          .card.border-success
+            .card-header.bg-success.text-white
+              h5.mb-0
+                i.bi.bi-check-circle.me-2
+                | Active Budget
+            .card-body
+              .row
+                .col-md-8
+                  h4= activeBudget.name
+                  p.text-muted
+                    i.bi.bi-calendar-range.me-1
+                    | #{new Date(activeBudget.period.start).toLocaleDateString()} - #{new Date(activeBudget.period.end).toLocaleDateString()}
+                  
+                  .progress.mb-3(style='height: 25px')
+                    .progress-bar(class=activeBudget.percentageSpent > 75 ? 'bg-danger' : activeBudget.percentageSpent > 50 ? 'bg-warning' : 'bg-success' 
+                                  style=`width: ${activeBudget.percentageSpent}%`)
+                      = activeBudget.percentageSpent.toFixed(0) + '%'
+                  
+                  .row.text-center
+                    .col
+                      h6.text-muted Budget
+                      h4 £#{activeBudget.totalLimit.toFixed(2)}
+                    .col
+                      h6.text-muted Spent
+                      h4.text-info £#{activeBudget.currentSpent.toFixed(2)}
+                    .col
+                      h6.text-muted Remaining
+                      h4.text-success £#{activeBudget.remainingBudget.toFixed(2)}
+                
+                .col-md-4
+                  h6 Category Limits
+                  if activeBudget.categories && activeBudget.categories.length > 0
+                    each cat in activeBudget.categories
+                      .d-flex.justify-content-between.mb-2
+                        span= cat.categoryId.name
+                        span.badge.bg-secondary £#{cat.limit || 'No limit'}
+                  else
+                    p.text-muted No category limits set
+                  
+                  .mt-3
+                    button.btn.btn-sm.btn-outline-primary.me-2(onclick=`editBudget('${activeBudget._id}')`)
+                      i.bi.bi-pencil.me-1
+                      | Edit
+                    button.btn.btn-sm.btn-outline-danger(onclick=`deleteBudget('${activeBudget._id}')`)
+                      i.bi.bi-trash.me-1
+                      | Delete
+    
+    //- Budget History
+    .row
+      .col
+        .card
+          .card-header
+            h5.mb-0
+              i.bi.bi-clock-history.me-2
+              | Budget History
+          .card-body
+            if budgets && budgets.length > 0
+              .table-responsive
+                table.table.table-hover
+                  thead
+                    tr
+                      th Name
+                      th Period
+                      th Budget
+                      th Spent
+                      th Status
+                      th Actions
+                  tbody
+                    each budget in budgets
+                      tr
+                        td
+                          = budget.name
+                          if budget.isActive
+                            span.badge.bg-success.ms-2 Active
+                        td= new Date(budget.period.start).toLocaleDateString() + ' - ' + new Date(budget.period.end).toLocaleDateString()
+                        td £#{budget.totalLimit.toFixed(2)}
+                        td
+                          | £#{budget.currentSpent.toFixed(2)}
+                          span.text-muted  (#{budget.percentageSpent.toFixed(0)}%)
+                        td
+                          if budget.percentageSpent >= 100
+                            span.badge.bg-danger Over Budget
+                          else if budget.percentageSpent >= 75
+                            span.badge.bg-warning High Usage
+                          else if budget.percentageSpent >= 50
+                            span.badge.bg-info Moderate
+                          else
+                            span.badge.bg-success Good
+                        td
+                          .btn-group(role='group')
+                            button.btn.btn-sm.btn-outline-primary(onclick=`viewBudget('${budget._id}')`)
+                              i.bi.bi-eye
+                            button.btn.btn-sm.btn-outline-info(onclick=`compareBudget('${budget._id}')`)
+                              i.bi.bi-graph-up
+                            button.btn.btn-sm.btn-outline-secondary(onclick=`exportBudget('${budget._id}')`)
+                              i.bi.bi-download
+            else
+              p.text-muted.text-center.my-4 No budget history available
+  
+  //- Create Budget Modal
+  .modal.fade#createBudgetModal(tabindex='-1')
+    .modal-dialog.modal-lg
+      .modal-content
+        .modal-header
+          h5.modal-title Create New Budget
+          button.btn-close(type='button' data-bs-dismiss='modal')
+        .modal-body
+          form#createBudgetForm
+            .row
+              .col-md-6.mb-3
+                label.form-label(for='budgetName') Budget Name
+                input.form-control#budgetName(type='text' required placeholder='e.g., January Groceries')
+              
+              .col-md-6.mb-3
+                label.form-label(for='totalLimit') Total Budget (£)
+                input.form-control#totalLimit(type='number' step='0.01' min='0' required)
+            
+            .row
+              .col-md-6.mb-3
+                label.form-label(for='startDate') Start Date
+                input.form-control#startDate(type='date' required)
+              
+              .col-md-6.mb-3
+                label.form-label(for='endDate') End Date
+                input.form-control#endDate(type='date' required)
+            
+            h6.mt-3 Category Limits (Optional)
+            #categoryLimits
+              if categories
+                each category in categories
+                  .row.mb-2
+                    .col-md-6
+                      .form-check
+                        input.form-check-input.category-check(type='checkbox' id=`cat_${category._id}` value=category._id)
+                        label.form-check-label(for=`cat_${category._id}`)= category.name
+                    .col-md-6
+                      input.form-control.category-limit(type='number' step='0.01' min='0' placeholder='Limit (£)' disabled)
+        
+        .modal-footer
+          button.btn.btn-secondary(type='button' data-bs-dismiss='modal') Cancel
+          button.btn.btn-success(type='button' onclick='createBudget()') Create Budget
+
+block scripts
+  script.
+    // Enable/disable category limit inputs
+    document.querySelectorAll('.category-check').forEach(checkbox => {
+      checkbox.addEventListener('change', function() {
+        const limitInput = this.closest('.row').querySelector('.category-limit');
+        limitInput.disabled = !this.checked;
+        if (!this.checked) limitInput.value = '';
+      });
+    });
+    
+    async function createBudget() {
+      const categories = [];
+      document.querySelectorAll('.category-check:checked').forEach(checkbox => {
+        const limitInput = checkbox.closest('.row').querySelector('.category-limit');
+        if (limitInput.value) {
+          categories.push({
+            categoryId: checkbox.value,
+            limit: parseFloat(limitInput.value)
+          });
+        }
+      });
+      
+      const budgetData = {
+        name: document.getElementById('budgetName').value,
+        totalLimit: parseFloat(document.getElementById('totalLimit').value),
+        period: {
+          start: document.getElementById('startDate').value,
+          end: document.getElementById('endDate').value
+        },
+        categories
+      };
+      
+      console.log('Sending budget data:', budgetData);
+      
+      try {
+        const response = await fetch('/api/budgets', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + localStorage.getItem('token')
+          },
+          body: JSON.stringify(budgetData)
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          location.reload();
+        } else {
+          // Show detailed error message
+          let errorMsg = data.message || 'Failed to create budget';
+          if (data.errors && Array.isArray(data.errors)) {
+            errorMsg = data.errors.map(e => e.msg || e.message).join('\n');
+          }
+          alert(errorMsg);
+          console.error('Budget creation error:', data);
+        }
+      } catch (error) {
+        alert('Error creating budget');
+      }
+    }
+    
+    async function viewBudget(id) {
+      window.location.href = `/budgets/${id}`;
+    }
+    
+    async function compareBudget(id) {
+      window.location.href = `/budgets/${id}/compare`;
+    }
+    
+    async function exportBudget(id) {
+      window.location.href = `/api/export/budget/${id}/summary`;
+    }
+    
+    async function editBudget(id) {
+      // Implement edit functionality
+      alert('Edit functionality coming soon');
+    }
+    
+    async function deleteBudget(id) {
+      if (confirm('Are you sure you want to delete this budget?')) {
+        try {
+          const response = await fetch(`/api/budgets/${id}`, {
+            method: 'DELETE',
+            headers: {
+              'Authorization': 'Bearer ' + localStorage.getItem('token')
+            }
+          });
+          
+          if (response.ok) {
+            location.reload();
+          }
+        } catch (error) {
+          alert('Error deleting budget');
+        }
+      }
+    }

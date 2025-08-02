@@ -1,0 +1,324 @@
+extends layout-sidebar
+
+block content
+  //- Dashboard Header
+  .dashboard-header
+    h1.dashboard-title Dashboard
+    p.dashboard-subtitle Welcome back, #{user.username}! Here's your budget overview.
+  
+  //- Metric Cards
+  .metrics-grid
+    .metric-card
+      .metric-content
+        .metric-value= CurrencyHelper.format(budget ? budget.totalLimit : 0, userCurrency)
+        .metric-label Total Budget
+      .metric-header
+        .metric-icon.primary
+          i.bi.bi-wallet2
+        .metric-change.positive
+          i.bi.bi-arrow-up-short
+          span +12%
+    
+    .metric-card
+      .metric-content
+        .metric-value= CurrencyHelper.format(budget ? budget.currentSpent : 0, userCurrency)
+        .metric-label Spent
+      .metric-header
+        .metric-icon.success
+          i.bi.bi-bag-check
+        .metric-change.negative
+          i.bi.bi-arrow-down-short
+          span -8%
+    
+    .metric-card
+      .metric-content
+        .metric-value= CurrencyHelper.format(budget ? budget.remainingBudget : 0, userCurrency)
+        .metric-label Remaining
+      .metric-header
+        .metric-icon.warning
+          i.bi.bi-piggy-bank
+    
+    .metric-card
+      .metric-content
+        .metric-value #{budget ? budget.percentageSpent.toFixed(0) : '0'}%
+        .metric-label Budget Used
+      .metric-header
+        .metric-icon.info
+          i.bi.bi-graph-up
+  
+  //- Charts Section
+  .charts-grid
+    //- Spending Trend Chart
+    .chart-card
+      .chart-header
+        h3.chart-title
+          i.bi.bi-graph-up
+          span Spending Trend
+        select.form-select.form-select-sm(style='width: 120px;')
+          option(value='week') This Week
+          option(value='month' selected) This Month
+          option(value='year') This Year
+      .chart-body
+        .chart-container(style='position: relative; height: 240px; width: 100%;')
+          canvas#spendingChart
+        .chart-legend.mt-3
+          .legend-item
+            .legend-color(style='background: #4F46E5;')
+            span Current Period
+          .legend-item
+            .legend-color(style='background: #E5E7EB;')
+            span Previous Period
+    
+    //- Category Breakdown
+    .chart-card
+      .chart-header
+        h3.chart-title
+          i.bi.bi-pie-chart
+          span Category Breakdown
+      .chart-body
+        .chart-container(style='position: relative; height: 200px; width: 100%;')
+          canvas#categoryChart
+        .chart-legend#categoryLegend
+  
+  //- Recent Transactions & Tips
+  .row.mt-4
+    .col-lg-6
+      .transactions-card
+        .chart-header
+          h3.chart-title
+            i.bi.bi-clock-history
+            span Recent Transactions
+          a.btn.btn-secondary.btn-sm(href='/items') View All
+        
+        if recentItems && recentItems.length > 0
+          ul.transaction-list
+            each item in recentItems.slice(0, 5)
+              li.transaction-item
+                .transaction-icon
+                  i.bi.bi-bag
+                .transaction-details
+                  .transaction-name= item.name
+                  .transaction-category= item.categoryId.name
+                .transaction-amount= CurrencyHelper.format(item.price, userCurrency)
+        else
+          .empty-state
+            .empty-state-icon
+              i.bi.bi-receipt
+            .empty-state-title No transactions yet
+            .empty-state-text Start tracking your purchases
+            a.btn.btn-primary.mt-3(href='/items/add') Add First Item
+    
+    .col-lg-6
+      .chart-card
+        .chart-header
+          h3.chart-title
+            i.bi.bi-lightbulb
+            span Smart Tips
+          a.btn.btn-secondary.btn-sm(href='/tips') See More
+        
+        .chart-body
+          if tips && tips.length > 0
+            each tip, index in tips.slice(0, 3)
+              .alert(class=`alert-${index === 0 ? 'info' : 'light'}` style='font-size: 0.875rem;')
+                = tip.content || tip.tip.content
+          else
+            .empty-state
+              .empty-state-icon
+                i.bi.bi-lightbulb-off
+              .empty-state-title No tips available
+              .empty-state-text Tips will appear as you track expenses
+
+block scripts
+  style.
+    /* Ensure charts don't overflow */
+    #spendingChart, #categoryChart {
+      max-width: 100%;
+      max-height: 100%;
+    }
+    
+    .chart-container canvas {
+      position: absolute !important;
+      top: 0;
+      left: 0;
+      width: 100% !important;
+      height: 100% !important;
+    }
+    
+    /* Constrain chart cards */
+    .charts-grid .chart-card:first-child {
+      min-height: 380px;
+    }
+    
+    .charts-grid .chart-card:last-child {
+      max-height: 450px;
+    }
+    
+    /* Ensure legend is visible */
+    .chart-legend {
+      margin-top: 1rem !important;
+      padding-top: 1rem;
+      border-top: 1px solid #E5E7EB;
+    }
+  
+  script.
+    // Chart configuration
+    Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    Chart.defaults.font.size = 12;
+    Chart.defaults.color = '#6B7280';
+    
+    // Budget data
+    const budgetData = !{JSON.stringify(budget || {})};
+    const categorySpending = !{JSON.stringify(categorySpending || [])};
+    const weeklySpending = !{JSON.stringify(weeklySpending || [])};
+    
+    // Spending Trend Chart
+    const spendingCtx = document.getElementById('spendingChart').getContext('2d');
+    const spendingChart = new Chart(spendingCtx, {
+      type: 'line',
+      data: {
+        labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
+        datasets: [{
+          label: 'Current Month',
+          data: weeklySpending.map(w => w.amount) || [65, 80, 120, 150],
+          borderColor: '#4F46E5',
+          backgroundColor: 'rgba(79, 70, 229, 0.05)',
+          borderWidth: 2,
+          tension: 0.4,
+          fill: true,
+          pointBackgroundColor: '#4F46E5',
+          pointBorderColor: '#fff',
+          pointBorderWidth: 2,
+          pointRadius: 4,
+          pointHoverRadius: 6
+        }, {
+          label: 'Previous Month',
+          data: [50, 70, 100, 140],
+          borderColor: '#E5E7EB',
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          tension: 0.4,
+          borderDash: [5, 5],
+          pointRadius: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+          mode: 'index',
+          intersect: false
+        },
+        plugins: {
+          legend: {
+            display: false
+          },
+          tooltip: {
+            backgroundColor: 'rgba(17, 24, 39, 0.9)',
+            padding: 12,
+            cornerRadius: 8,
+            titleFont: {
+              size: 14,
+              weight: '600'
+            },
+            bodyFont: {
+              size: 13
+            },
+            callbacks: {
+              label: function(context) {
+                return context.dataset.label + ': £' + context.parsed.y.toFixed(2);
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: {
+              display: false
+            },
+            ticks: {
+              font: {
+                size: 11
+              }
+            }
+          },
+          y: {
+            beginAtZero: true,
+            min: 0,
+            suggestedMax: 200,
+            grid: {
+              color: '#F3F4F6',
+              drawBorder: false
+            },
+            ticks: {
+              callback: function(value) {
+                return '£' + value;
+              },
+              font: {
+                size: 11
+              },
+              stepSize: 50
+            }
+          }
+        }
+      }
+    });
+    
+    // Category Chart
+    const categoryCtx = document.getElementById('categoryChart').getContext('2d');
+    const categoryColors = [
+      '#4F46E5', '#10B981', '#F59E0B', '#EF4444', 
+      '#3B82F6', '#8B5CF6', '#EC4899', '#14B8A6'
+    ];
+    
+    const categoryChart = new Chart(categoryCtx, {
+      type: 'doughnut',
+      data: {
+        labels: categorySpending.map(c => c.category) || ['Groceries', 'Produce', 'Dairy', 'Snacks'],
+        datasets: [{
+          data: categorySpending.map(c => c.amount) || [120, 80, 60, 40],
+          backgroundColor: categoryColors,
+          borderWidth: 0,
+          borderRadius: 4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '70%',
+        plugins: {
+          legend: {
+            display: false
+          },
+          tooltip: {
+            backgroundColor: 'rgba(17, 24, 39, 0.9)',
+            padding: 12,
+            cornerRadius: 8,
+            callbacks: {
+              label: function(context) {
+                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                const percentage = ((context.parsed / total) * 100).toFixed(1);
+                return context.label + ': £' + context.parsed.toFixed(2) + ' (' + percentage + '%)';
+              }
+            }
+          }
+        }
+      }
+    });
+    
+    // Generate category legend
+    const legendContainer = document.getElementById('categoryLegend');
+    const chartData = categoryChart.data;
+    
+    chartData.labels.forEach((label, index) => {
+      const value = chartData.datasets[0].data[index];
+      const total = chartData.datasets[0].data.reduce((a, b) => a + b, 0);
+      const percentage = ((value / total) * 100).toFixed(1);
+      
+      const legendItem = document.createElement('div');
+      legendItem.className = 'legend-item';
+      legendItem.innerHTML = `
+        <div class="legend-color" style="background: ${categoryColors[index]};"></div>
+        <span>${label} (${percentage}%)</span>
+      `;
+      legendContainer.appendChild(legendItem);
+    });

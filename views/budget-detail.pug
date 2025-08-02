@@ -1,0 +1,385 @@
+extends layout-sidebar
+
+block content
+  //- Budget Detail Header
+  .dashboard-header
+    .d-flex.justify-content-between.align-items-center
+      div
+        h1.dashboard-title= budget.name
+        p.dashboard-subtitle Budget Details and Analysis
+      .d-flex.gap-2
+        a.btn.btn-outline-primary(href='/budgets')
+          i.bi.bi-arrow-left.me-2
+          | Back to Budgets
+        button.btn.btn-primary(onclick=`downloadBudgetPDF('${budget._id}')`)
+          i.bi.bi-download.me-2
+          | Download PDF
+        if budget.isActive
+          button.btn.btn-success(data-bs-toggle='modal' data-bs-target='#addItemModal')
+            i.bi.bi-plus-lg.me-2
+            | Add Item
+
+  //- Budget Overview Cards
+  .metrics-grid.mb-4
+    .metric-card
+      .metric-content
+        .metric-value= CurrencyHelper.format(budget.totalLimit, userCurrency)
+        .metric-label Total Budget
+      .metric-header
+        .metric-icon.primary
+          i.bi.bi-wallet2
+        .metric-change
+          span #{new Date(budget.period.start).toLocaleDateString()} - #{new Date(budget.period.end).toLocaleDateString()}
+
+    .metric-card
+      .metric-content
+        .metric-value= CurrencyHelper.format(budget.currentSpent, userCurrency)
+        .metric-label Amount Spent
+      .metric-header
+        .metric-icon.success
+          i.bi.bi-bag-check
+        .metric-change(class=budget.percentageSpent > 75 ? 'negative' : 'positive')
+          span #{budget.percentageSpent.toFixed(1)}% of budget
+
+    .metric-card
+      .metric-content
+        .metric-value= CurrencyHelper.format(budget.remainingBudget, userCurrency)
+        .metric-label Remaining
+      .metric-header
+        .metric-icon.warning
+          i.bi.bi-piggy-bank
+        .metric-change(class=budget.remainingBudget < 0 ? 'negative' : 'positive')
+          span #{budget.remainingBudget < 0 ? 'Over budget' : 'Available'}
+
+    .metric-card
+      .metric-content
+        .metric-value= budget.isActive ? 'Active' : 'Completed'
+        .metric-label Status
+      .metric-header
+        .metric-icon(class=budget.isActive ? 'success' : 'info')
+          i.bi(class=budget.isActive ? 'bi-check-circle' : 'bi-archive')
+
+  //- Alerts Section
+  if alerts && alerts.length > 0
+    .row.mb-4
+      .col-12
+        each alert in alerts
+          .alert(class=`alert-${alert.type === 'critical' ? 'danger' : alert.type === 'warning' ? 'warning' : 'info'}`)
+            i.bi(class=alert.type === 'critical' ? 'bi-exclamation-triangle-fill' : alert.type === 'warning' ? 'bi-exclamation-triangle' : 'bi-info-circle').me-2
+            = alert.message
+
+  //- Budget Progress
+  .row.mb-4
+    .col-12
+      .chart-card
+        .chart-header
+          h3.chart-title
+            i.bi.bi-graph-up
+            span Budget Progress
+        .chart-body
+          .mb-3
+            .d-flex.justify-content-between.mb-2
+              span.fw-semibold Budget Usage
+              span.text-muted #{budget.percentageSpent.toFixed(1)}% Used
+            .progress(style='height: 20px;')
+              .progress-bar(
+                class=budget.percentageSpent > 90 ? 'bg-danger' : budget.percentageSpent > 75 ? 'bg-warning' : 'bg-success'
+                style=`width: ${Math.min(budget.percentageSpent, 100)}%`
+              )
+                span.fw-bold #{CurrencyHelper.format(budget.currentSpent, userCurrency)} / #{CurrencyHelper.format(budget.totalLimit, userCurrency)}
+
+  //- Charts and Items
+  .row
+    .col-lg-6
+      //- Category Breakdown Chart
+      .chart-card.mb-4
+        .chart-header
+          h3.chart-title
+            i.bi.bi-pie-chart
+            span Category Breakdown
+        .chart-body
+          if categorySpending && categorySpending.length > 0
+            .chart-container(style='position: relative; height: 300px; width: 100%;')
+              canvas#categoryChart
+            .chart-legend#categoryLegend.mt-3
+          else
+            .empty-state.text-center.py-4
+              .empty-state-icon.mx-auto.mb-3
+                i.bi.bi-pie-chart.display-4.text-muted
+              h5.empty-state-title No spending data
+              p.empty-state-text.text-muted Add some items to see category breakdown
+
+    .col-lg-6
+      //- Recent Items
+      .chart-card.mb-4
+        .chart-header
+          h3.chart-title
+            i.bi.bi-list-ul
+            span Recent Items
+        .chart-body.p-0
+          if items && items.length > 0
+            .table-responsive
+              table.table.table-hover.mb-0
+                thead
+                  tr
+                    th Item
+                    th Category
+                    th.text-end Price
+                    th.text-end Quantity
+                    th.text-end Total
+                tbody
+                  each item in items.slice(0, 10)
+                    tr
+                      td
+                        .fw-semibold= item.name
+                        if item.notes
+                          .small.text-muted= item.notes
+                      td
+                        span.badge.bg-light.text-dark= item.categoryId ? item.categoryId.name : 'Uncategorized'
+                      td.text-end £#{item.price.toFixed(2)}
+                      td.text-end= item.quantity || 1
+                      td.text-end.fw-semibold £#{(item.price * (item.quantity || 1)).toFixed(2)}
+            if items.length > 10
+              .p-3.text-center.border-top
+                a.btn.btn-sm.btn-outline-primary(href='/items') View All #{items.length} Items
+          else
+            .empty-state.text-center.py-4
+              .empty-state-icon.mx-auto.mb-3
+                i.bi.bi-basket.display-4.text-muted
+              h5.empty-state-title No items yet
+              p.empty-state-text.text-muted Start adding grocery items to track your spending
+              if budget.isActive
+                button.btn.btn-primary(data-bs-toggle='modal' data-bs-target='#addItemModal') Add First Item
+
+
+
+  //- Add Item Modal
+  if budget.isActive
+    .modal.fade#addItemModal(tabindex='-1')
+      .modal-dialog
+        .modal-content
+          .modal-header
+            h5.modal-title Add New Item
+            button.btn-close(type='button' data-bs-dismiss='modal')
+          .modal-body
+            form#addItemForm
+              .mb-3
+                .form-floating
+                  input.form-control#itemName(type='text' placeholder='Item name' required)
+                  label(for='itemName') Item Name
+              
+              .row.g-3.mb-3
+                .col-md-6
+                  .form-floating
+                    input.form-control#itemPrice(type='number' step='0.01' min='0' placeholder='0.00' required)
+                    label(for='itemPrice') Price (£)
+                
+                .col-md-6
+                  .form-floating
+                    input.form-control#itemQuantity(type='number' min='1' value='1' placeholder='1')
+                    label(for='itemQuantity') Quantity
+              
+              .mb-3
+                .form-floating
+                  select.form-control#itemCategory(required)
+                    option(value='') Select a category
+                    // Categories will be populated by JavaScript
+                  label(for='itemCategory') Category
+              
+              .mb-3
+                .form-floating
+                  input.form-control#purchaseDate(type='date')
+                  label(for='purchaseDate') Purchase Date
+              
+              .mb-3
+                .form-check
+                  input.form-check-input#isEssential(type='checkbox')
+                  label.form-check-label(for='isEssential') Mark as Essential Item
+              
+              .mb-3
+                .form-floating
+                  textarea.form-control#itemNotes(style='height: 80px;' placeholder='Optional notes')
+                  label(for='itemNotes') Notes (Optional)
+          
+          .modal-footer
+            button.btn.btn-secondary(type='button' data-bs-dismiss='modal') Cancel
+            button.btn.btn-primary(type='button' onclick='addItemToBudget()')
+              i.bi.bi-plus-circle.me-2
+              | Add Item
+
+block scripts
+  script.
+    // Chart configuration
+    Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    Chart.defaults.font.size = 12;
+    Chart.defaults.color = '#6B7280';
+    
+    // Budget and category data
+    const budget = !{JSON.stringify(budget)};
+    const categorySpending = !{JSON.stringify(categorySpending || [])};
+    
+    // Load categories for the modal
+    document.addEventListener('DOMContentLoaded', () => {
+      loadCategories();
+      // Set today's date as default
+      document.getElementById('purchaseDate').valueAsDate = new Date();
+    });
+    
+    async function loadCategories() {
+      try {
+        const response = await fetch('/api/categories', {
+          headers: {
+            'Authorization': 'Bearer ' + localStorage.getItem('token')
+          }
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          const categorySelect = document.getElementById('itemCategory');
+          categorySelect.innerHTML = '<option value="">Select a category</option>';
+          
+          data.data.forEach(category => {
+            const option = document.createElement('option');
+            option.value = category._id;
+            option.textContent = category.name;
+            categorySelect.appendChild(option);
+          });
+        }
+      } catch (error) {
+        console.error('Error loading categories:', error);
+      }
+    }
+    
+    async function addItemToBudget() {
+      const itemData = {
+        budgetId: budget._id,
+        name: document.getElementById('itemName').value,
+        price: parseFloat(document.getElementById('itemPrice').value),
+        quantity: parseInt(document.getElementById('itemQuantity').value) || 1,
+        categoryId: document.getElementById('itemCategory').value,
+        purchaseDate: document.getElementById('purchaseDate').value,
+        isEssential: document.getElementById('isEssential').checked,
+        notes: document.getElementById('itemNotes').value
+      };
+      
+      // Validate required fields
+      if (!itemData.name || !itemData.price || !itemData.categoryId) {
+        alert('Please fill in all required fields');
+        return;
+      }
+      
+      try {
+        const response = await fetch('/api/items', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + localStorage.getItem('token')
+          },
+          body: JSON.stringify(itemData)
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          // Close modal and reset form
+          bootstrap.Modal.getInstance(document.getElementById('addItemModal')).hide();
+          document.getElementById('addItemForm').reset();
+          
+          // Show success message
+          showToast('success', 'Item added successfully to ' + budget.name);
+          
+          // Reload the page to show updated data
+          setTimeout(() => {
+            window.location.reload();
+          }, 1000);
+        } else {
+          showToast('error', data.message || 'Failed to add item');
+        }
+      } catch (error) {
+        console.error('Error adding item:', error);
+        showToast('error', 'Error adding item');
+      }
+    }
+    
+    function showToast(type, message) {
+      const toast = document.createElement('div');
+      toast.className = 'position-fixed bottom-0 end-0 p-3';
+      toast.style.zIndex = '1050';
+      toast.innerHTML = 
+        '<div class="toast show align-items-center text-white bg-' + (type === 'success' ? 'success' : 'danger') + ' border-0">' +
+          '<div class="d-flex">' +
+            '<div class="toast-body">' + message + '</div>' +
+            '<button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(toast);
+      
+      setTimeout(() => toast.remove(), 3000);
+    }
+    
+    function downloadBudgetPDF(budgetId) {
+      window.location.href = `/api/export/budget/${budgetId}/pdf`;
+    }
+    
+    if (categorySpending.length > 0) {
+      // Category Chart
+      const categoryCtx = document.getElementById('categoryChart').getContext('2d');
+      const categoryColors = [
+        '#4F46E5', '#10B981', '#F59E0B', '#EF4444', 
+        '#3B82F6', '#8B5CF6', '#EC4899', '#14B8A6'
+      ];
+      
+      const categoryChart = new Chart(categoryCtx, {
+        type: 'doughnut',
+        data: {
+          labels: categorySpending.map(c => c.category),
+          datasets: [{
+            data: categorySpending.map(c => c.amount),
+            backgroundColor: categoryColors,
+            borderWidth: 0,
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '60%',
+          plugins: {
+            legend: {
+              display: false
+            },
+            tooltip: {
+              backgroundColor: 'rgba(17, 24, 39, 0.9)',
+              padding: 12,
+              cornerRadius: 8,
+              callbacks: {
+                label: function(context) {
+                  const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                  const percentage = ((context.parsed / total) * 100).toFixed(1);
+                  return context.label + ': £' + context.parsed.toFixed(2) + ' (' + percentage + '%)';
+                }
+              }
+            }
+          }
+        }
+      });
+      
+      // Generate category legend
+      const legendContainer = document.getElementById('categoryLegend');
+      const chartData = categoryChart.data;
+      
+      chartData.labels.forEach((label, index) => {
+        const value = chartData.datasets[0].data[index];
+        const total = chartData.datasets[0].data.reduce((a, b) => a + b, 0);
+        const percentage = ((value / total) * 100).toFixed(1);
+        
+        const legendItem = document.createElement('div');
+        legendItem.className = 'legend-item d-inline-flex align-items-center me-3 mb-2';
+        legendItem.innerHTML = `
+          <div class="legend-color me-2" style="background: ${categoryColors[index]}; width: 12px; height: 12px; border-radius: 2px;"></div>
+          <span class="small">${label} (${percentage}%)</span>
+        `;
+        legendContainer.appendChild(legendItem);
+      });
+    }

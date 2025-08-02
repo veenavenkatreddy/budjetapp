@@ -1,0 +1,61 @@
+{
+  "name": "CartWise - Smart Grocery Budgeting",
+  "short_name": "CartWise",
+  "description": "Shop Smart, Save More - A Progressive Web App for smart grocery budgeting",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#198754",
+  "background_color": "#ffffff",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/images/placeholder.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["finance", "productivity", "education"],
+  "screenshots": [
+    {
+      "src": "/images/screenshot-1.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "label": "Dashboard view showing budget overview and spending trends"
+    },
+    {
+      "src": "/images/screenshot-2.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "label": "Items management with category filtering"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Add Item",
+      "short_name": "Add",
+      "description": "Quickly add a new grocery item",
+      "url": "/items?action=add",
+      "icons": [
+        {
+          "src": "/images/add-icon-96x96.png",
+          "sizes": "96x96"
+        }
+      ]
+    },
+    {
+      "name": "View Dashboard",
+      "short_name": "Dashboard",
+      "description": "View your budget dashboard",
+      "url": "/dashboard",
+      "icons": [
+        {
+          "src": "/images/dashboard-icon-96x96.png",
+          "sizes": "96x96"
+        }
+      ]
+    }
+  ],
+  "lang": "en-US",
+  "dir": "ltr"
+}

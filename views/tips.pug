@@ -1,0 +1,104 @@
+extends layout-sidebar
+
+block content
+  //- Tips Header
+  .dashboard-header
+    h1.dashboard-title Tips & Insights
+    p.dashboard-subtitle Smart recommendations to help you save money
+  
+  //- Tips Grid
+  .row
+    if tips && tips.length > 0
+      each tip, index in tips
+        .col-lg-6.mb-4
+          .chart-card
+            .chart-body
+              .d-flex.align-items-start.gap-3
+                .flex-shrink-0
+                  .metric-icon(class=tip.type === 'critical' ? 'warning' : tip.type === 'warning' ? 'info' : 'success' style='width: 48px; height: 48px;')
+                    i.bi(class=tip.type === 'critical' ? 'bi-exclamation-triangle' : tip.type === 'warning' ? 'bi-lightbulb' : 'bi-check-circle')
+                .flex-grow-1
+                  h5.mb-2= tip.title || 'Budget Tip'
+                  p.text-muted.mb-3= tip.content || (tip.tip && tip.tip.content) || tip.message
+                  
+                  if tip.context
+                    .d-flex.gap-2.flex-wrap
+                      if tip.context.category
+                        span.badge.bg-primary= tip.context.category
+                      if tip.context.percentage
+                        span.badge.bg-warning= tip.context.percentage + '% of budget'
+                      if tip.context.savedAmount
+                        span.badge.bg-success= `Potential savings: ${CurrencyHelper.format(tip.context.savedAmount, userCurrency)}`
+    else
+      .col-12
+        .empty-state.text-center.py-5
+          .empty-state-icon.mx-auto.mb-4
+            i.bi.bi-lightbulb-off
+          h4.empty-state-title No tips available yet
+          p.empty-state-text.text-muted Start tracking your expenses to receive personalized money-saving tips
+          a.btn.btn-primary(href='/items/add') Add Your First Item
+  
+  //- Educational Content
+  .row.mt-5
+    .col-12
+      h3.mb-4 Money Saving Guide
+    
+    .col-md-4.mb-4
+      .chart-card.h-100
+        .chart-body
+          .metric-icon.primary.mb-3
+            i.bi.bi-cart3
+          h5 Smart Shopping
+          ul.list-unstyled.text-muted.mt-3
+            li.mb-2
+              i.bi.bi-check-circle.text-success.me-2
+              | Compare prices across stores
+            li.mb-2
+              i.bi.bi-check-circle.text-success.me-2
+              | Buy generic brands
+            li.mb-2
+              i.bi.bi-check-circle.text-success.me-2
+              | Use loyalty programs
+            li
+              i.bi.bi-check-circle.text-success.me-2
+              | Shop with a list
+    
+    .col-md-4.mb-4
+      .chart-card.h-100
+        .chart-body
+          .metric-icon.success.mb-3
+            i.bi.bi-calendar-week
+          h5 Planning Ahead
+          ul.list-unstyled.text-muted.mt-3
+            li.mb-2
+              i.bi.bi-check-circle.text-success.me-2
+              | Meal prep weekly
+            li.mb-2
+              i.bi.bi-check-circle.text-success.me-2
+              | Buy seasonal produce
+            li.mb-2
+              i.bi.bi-check-circle.text-success.me-2
+              | Stock up during sales
+            li
+              i.bi.bi-check-circle.text-success.me-2
+              | Avoid impulse buying
+    
+    .col-md-4.mb-4
+      .chart-card.h-100
+        .chart-body
+          .metric-icon.warning.mb-3
+            i.bi.bi-piggy-bank
+          h5 Budget Strategies
+          ul.list-unstyled.text-muted.mt-3
+            li.mb-2
+              i.bi.bi-check-circle.text-success.me-2
+              | Use the 50/30/20 rule
+            li.mb-2
+              i.bi.bi-check-circle.text-success.me-2
+              | Track every expense
+            li.mb-2
+              i.bi.bi-check-circle.text-success.me-2
+              | Set realistic limits
+            li
+              i.bi.bi-check-circle.text-success.me-2
+              | Review weekly spending

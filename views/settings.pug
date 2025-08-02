@@ -1,0 +1,320 @@
+extends layout-sidebar
+
+block content
+  //- Settings Header
+  .dashboard-header
+    h1.dashboard-title Settings
+    p.dashboard-subtitle Customize your CartWise experience
+
+  //- Settings Content
+  .row.justify-content-center
+    .col-lg-8
+      //- Currency Settings
+      .chart-card.mb-4
+        .chart-header
+          h3.chart-title
+            i.bi.bi-currency-exchange
+            span Currency Settings
+        .chart-body
+          .mb-4
+            label.form-label(for='currencySelect') Preferred Currency
+            select.form-select#currencySelect
+              option(value='') Loading currencies...
+            .form-text Choose your preferred currency for displaying amounts throughout the app
+          
+          button.btn.btn-primary#saveCurrencyBtn(disabled)
+            i.bi.bi-check-lg.me-2
+            | Save Currency Settings
+
+      //- Notification Settings
+      .chart-card.mb-4
+        .chart-header
+          h3.chart-title
+            i.bi.bi-bell
+            span Notification Settings
+        .chart-body
+          .mb-3
+            .form-check.form-switch
+              input.form-check-input#monthlyReportsToggle(type='checkbox')
+              label.form-check-label(for='monthlyReportsToggle')
+                strong Monthly Report Notifications
+              .form-text.mt-1 Receive notifications when your monthly spending report is ready
+          
+          .mb-4
+            .form-check.form-switch
+              input.form-check-input#savingsAchievementsToggle(type='checkbox')
+              label.form-check-label(for='savingsAchievementsToggle')
+                strong Savings Achievement Notifications
+              .form-text.mt-1 Get notified when you successfully save money from your budget
+          
+          button.btn.btn-primary#saveNotificationBtn(disabled)
+            i.bi.bi-check-lg.me-2
+            | Save Notification Settings
+
+
+
+block scripts
+  style.
+    .form-switch .form-check-input {
+      width: 3rem;
+      height: 1.5rem;
+    }
+    
+    .form-switch .form-check-input:checked {
+      background-color: var(--success);
+      border-color: var(--success);
+    }
+    
+    .settings-section {
+      border-bottom: 1px solid var(--gray-200);
+      padding-bottom: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    
+    .settings-section:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+    }
+  
+  script.
+    let currentSettings = {};
+    let availableCurrencies = [];
+    
+    // Load settings on page load
+    document.addEventListener('DOMContentLoaded', () => {
+      loadCurrencies();
+      loadSettings();
+      
+      // Event listeners
+      document.getElementById('currencySelect').addEventListener('change', handleCurrencyChange);
+      document.getElementById('monthlyReportsToggle').addEventListener('change', handleNotificationChange);
+      document.getElementById('savingsAchievementsToggle').addEventListener('change', handleNotificationChange);
+      
+      document.getElementById('saveCurrencyBtn').addEventListener('click', saveCurrencySettings);
+      document.getElementById('saveNotificationBtn').addEventListener('click', saveNotificationSettings);
+    });
+    
+    async function loadCurrencies() {
+      try {
+        const response = await fetch('/api/settings/currencies', {
+          headers: {
+            'Authorization': 'Bearer ' + localStorage.getItem('token')
+          }
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          availableCurrencies = data.data;
+          renderCurrencyOptions();
+        }
+      } catch (error) {
+        console.error('Error loading currencies:', error);
+        showToast('error', 'Failed to load currencies');
+      }
+    }
+    
+    function renderCurrencyOptions() {
+      const select = document.getElementById('currencySelect');
+      select.innerHTML = availableCurrencies.map(currency => 
+        `<option value="${currency.code}">${currency.symbol} ${currency.name} (${currency.code})</option>`
+      ).join('');
+    }
+    
+    async function loadSettings() {
+      try {
+        const response = await fetch('/api/settings', {
+          headers: {
+            'Authorization': 'Bearer ' + localStorage.getItem('token')
+          },
+          credentials: 'include'
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          currentSettings = data.data;
+          
+          // Also check localStorage for any local overrides
+          const localCurrency = localStorage.getItem('preferredCurrency');
+          const localNotifications = localStorage.getItem('notificationSettings');
+          
+          if (localCurrency) {
+            currentSettings.preferredCurrency = localCurrency;
+          }
+          if (localNotifications) {
+            try {
+              const notifSettings = JSON.parse(localNotifications);
+              currentSettings.notifications = { ...currentSettings.notifications, ...notifSettings };
+            } catch (e) {}
+          }
+          
+          updateUI();
+        }
+      } catch (error) {
+        console.error('Error loading settings:', error);
+        
+        // Fallback to localStorage settings
+        currentSettings = {
+          preferredCurrency: localStorage.getItem('preferredCurrency') || 'GBP',
+          notifications: {
+            monthlyReports: true,
+            savingsAchievements: true
+          }
+        };
+        
+        const localNotifications = localStorage.getItem('notificationSettings');
+        if (localNotifications) {
+          try {
+            currentSettings.notifications = JSON.parse(localNotifications);
+          } catch (e) {}
+        }
+        
+        updateUI();
+      }
+    }
+    
+    function updateUI() {
+      // Update currency selection
+      document.getElementById('currencySelect').value = currentSettings.preferredCurrency || 'GBP';
+      
+      // Update notification toggles
+      document.getElementById('monthlyReportsToggle').checked = currentSettings.notifications?.monthlyReports !== false;
+      document.getElementById('savingsAchievementsToggle').checked = currentSettings.notifications?.savingsAchievements !== false;
+      
+      // Reset button states
+      document.getElementById('saveCurrencyBtn').disabled = true;
+      document.getElementById('saveNotificationBtn').disabled = true;
+    }
+    
+    function handleCurrencyChange() {
+      const newCurrency = document.getElementById('currencySelect').value;
+      const hasChanged = newCurrency !== currentSettings.preferredCurrency;
+      document.getElementById('saveCurrencyBtn').disabled = !hasChanged;
+    }
+    
+    function handleNotificationChange() {
+      const monthlyReports = document.getElementById('monthlyReportsToggle').checked;
+      const savingsAchievements = document.getElementById('savingsAchievementsToggle').checked;
+      
+      const hasChanged = 
+        monthlyReports !== (currentSettings.notifications?.monthlyReports !== false) ||
+        savingsAchievements !== (currentSettings.notifications?.savingsAchievements !== false);
+      
+      document.getElementById('saveNotificationBtn').disabled = !hasChanged;
+    }
+    
+    async function saveCurrencySettings() {
+      const newCurrency = document.getElementById('currencySelect').value;
+      
+      try {
+        const response = await fetch('/api/settings', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + localStorage.getItem('token')
+          },
+          credentials: 'include',
+          body: JSON.stringify({
+            preferredCurrency: newCurrency
+          })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          currentSettings.preferredCurrency = newCurrency;
+          document.getElementById('saveCurrencyBtn').disabled = true;
+          
+          // Store in localStorage and cookie as fallback
+          localStorage.setItem('preferredCurrency', newCurrency);
+          document.cookie = `preferredCurrency=${newCurrency}; path=/; max-age=${60*60*24*365}`; // 1 year
+          
+          showToast('success', 'Currency settings saved successfully');
+          
+          // Refresh the page to update currency display throughout the app
+          setTimeout(() => {
+            window.location.reload();
+          }, 1000);
+        } else {
+          showToast('error', data.message || 'Failed to save currency settings');
+        }
+      } catch (error) {
+        console.error('Error saving currency settings:', error);
+        
+        // Fallback to localStorage and cookie
+        localStorage.setItem('preferredCurrency', newCurrency);
+        document.cookie = `preferredCurrency=${newCurrency}; path=/; max-age=${60*60*24*365}`; // 1 year
+        currentSettings.preferredCurrency = newCurrency;
+        document.getElementById('saveCurrencyBtn').disabled = true;
+        
+        showToast('success', 'Currency settings saved locally');
+        setTimeout(() => {
+          window.location.reload();
+        }, 1000);
+      }
+    }
+    
+    async function saveNotificationSettings() {
+      const monthlyReports = document.getElementById('monthlyReportsToggle').checked;
+      const savingsAchievements = document.getElementById('savingsAchievementsToggle').checked;
+      
+      const notificationSettings = {
+        monthlyReports,
+        savingsAchievements
+      };
+      
+      try {
+        const response = await fetch('/api/settings', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + localStorage.getItem('token')
+          },
+          credentials: 'include',
+          body: JSON.stringify({
+            notifications: notificationSettings
+          })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          currentSettings.notifications = notificationSettings;
+          document.getElementById('saveNotificationBtn').disabled = true;
+          
+          // Store in localStorage as fallback
+          localStorage.setItem('notificationSettings', JSON.stringify(notificationSettings));
+          
+          showToast('success', 'Notification settings saved successfully');
+        } else {
+          showToast('error', data.message || 'Failed to save notification settings');
+        }
+      } catch (error) {
+        console.error('Error saving notification settings:', error);
+        
+        // Fallback to localStorage
+        localStorage.setItem('notificationSettings', JSON.stringify(notificationSettings));
+        currentSettings.notifications = notificationSettings;
+        document.getElementById('saveNotificationBtn').disabled = true;
+        
+        showToast('success', 'Notification settings saved locally');
+      }
+    }
+    
+    function showToast(type, message) {
+      const toast = document.createElement('div');
+      toast.className = `position-fixed bottom-0 end-0 p-3`;
+      toast.style.zIndex = '1050';
+      toast.innerHTML = `
+        <div class="toast show align-items-center text-white bg-${type === 'success' ? 'success' : 'danger'} border-0">
+          <div class="d-flex">
+            <div class="toast-body">${message}</div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(toast);
+      
+      setTimeout(() => toast.remove(), 3000);
+    }
